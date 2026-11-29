@@ -149,7 +149,7 @@ prec runs inside your app's git repository and reads `render/terminal.toml` at i
 
 ```text
 $ prec
-prec 2.3.1: records a terminal app in a pty and replays it frame by frame into exact clips and stills
+prec 2.3.2: records a terminal app in a pty and replays it frame by frame into exact clips and stills
 
   prec shots <app> [--app-dir <dir>]                        list an app's terminal shots
   prec clip <app> <shot> [--size <size>] [--fps <fps>]      render a clip: H.264 master with the app's sound, poster and manifest
