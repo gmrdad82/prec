@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.3.2 — 2026-11-29
+
+### Changed
+
+- The README in both release archives and the docs pages are tidied where they describe macOS: they say what prec runs on and how the macOS binary is built and checked. prec itself behaves as in v2.3.1.
+
 ## v2.3.1 — 2026-11-20
 
 ### Added
