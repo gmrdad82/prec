@@ -132,12 +132,15 @@ pub fn doctor() -> bool {
             .map(|p| p.to_string())
             .unwrap_or_else(|| "absent; apps pin their own clock through [env]".into()),
     );
-    let heard = cfg!(target_os = "linux") && crate::audio::tools_found();
+    let mac = cfg!(target_os = "macos");
+    let heard = mac || (cfg!(target_os = "linux") && crate::audio::tools_found());
     line(
         heard,
         false,
         "sound (optional)",
-        if heard {
+        if mac {
+            "a clip carries the app's sound through a Core Audio process tap (macOS 14.2 or later; the first run asks for audio capture permission)".into()
+        } else if heard {
             let pulse = if crate::audio::pulse_found() {
                 "pipewire-pulse found"
             } else {

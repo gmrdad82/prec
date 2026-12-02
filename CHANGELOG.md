@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.3.3 — unreleased
+
+### Added
+
+- On macOS 14.2 or later, `prec record` and `prec clip` capture the app's sound through a Core Audio process tap, so a Mac clip can carry its sound as on Linux.
+
 ## v2.3.2 — 2026-11-29
 
 ### Changed
