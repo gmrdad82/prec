@@ -6,7 +6,9 @@ pub fn stereo(bytes: &[u8], silent: bool, frames: usize) -> Vec<i16> {
         return vec![0; frames * CHANNELS as usize];
     }
     bytes
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .take(frames * CHANNELS as usize)
         .map(|b| i16::from_le_bytes([b[0], b[1]]))
         .collect()
