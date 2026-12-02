@@ -80,8 +80,9 @@ Run from the main checkout, on a clean `main`, each step in the foreground until
 3. **Signed tag:** `git tag -s vX.Y.Z -m "prec X.Y.Z"` on that commit.
 4. **Push:** `git push origin main vX.Y.Z`.
 5. **Release and upload:** `dev/release.sh --publish` under `setsid --wait`: `public-check`, the Linux tarball and `bin/smoke` here, the signed and notarized macOS tarball and `bin/smoke` on the Mac, `docs-vX.Y.Z.tar.gz`, `SHA256SUMS`, then the GitHub release with the changelog section as its notes, the Discord post and the Linux binary installed.
-6. **Install here:** `bin/install` from the main checkout at the tag: the release script installs the binary but not the user skill.
-7. **Read the live result back:** `gh release view vX.Y.Z --json assets -q '.assets[].name'` lists `prec-vX.Y.Z-linux-x86_64.tar.gz`, `prec-vX.Y.Z-macos-arm64.tar.gz`, `docs-vX.Y.Z.tar.gz` and `SHA256SUMS`; `prec --version` says `prec X.Y.Z`; `prec skill status` reports the skill current.
+6. **Push the private tooling:** the release pushes `.dev`'s main to its origin: `git -C .dev push origin main`, then `git -C .dev ls-remote origin main` must print the same commit as `git -C .dev rev-parse main`. Pieces never push it; the release does.
+7. **Install here:** `bin/install` from the main checkout at the tag: the release script installs the binary but not the user skill.
+8. **Read the live result back:** `gh release view vX.Y.Z --json assets -q '.assets[].name'` lists `prec-vX.Y.Z-linux-x86_64.tar.gz`, `prec-vX.Y.Z-macos-arm64.tar.gz`, `docs-vX.Y.Z.tar.gz` and `SHA256SUMS`; `prec --version` says `prec X.Y.Z`; `prec skill status` reports the skill current.
 
 ## Known pitfalls
 
