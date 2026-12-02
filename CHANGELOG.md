@@ -1,6 +1,6 @@
 # Changelog
 
-## v2.3.4 — unreleased
+## v2.3.5 — 2026-12-02
 
 ### Added
 
@@ -8,7 +8,7 @@
 
 ### Fixed
 
-- The macOS sound tap's device now names the default output as its main sub-device,.
+- The macOS sound tap's device now names the default output as its main sub-device.
 
 ## v2.3.3 — 2026-12-02
 
