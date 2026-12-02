@@ -1,6 +1,5 @@
+use crate::sys::{self, Sig};
 use crate::tape::{self, Step};
-use nix::sys::signal::{Signal, killpg};
-use nix::unistd::Pid;
 use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 use serde_json::{Value, json};
 use std::io::{Read, Write};
@@ -406,6 +405,16 @@ impl Heard {
     }
 }
 
+#[cfg(unix)]
+fn group_leader(pty: Option<&(dyn portable_pty::MasterPty + Send)>) -> Option<i32> {
+    pty.and_then(|m| m.process_group_leader())
+}
+
+#[cfg(not(unix))]
+fn group_leader(_: Option<&(dyn portable_pty::MasterPty + Send)>) -> Option<i32> {
+    None
+}
+
 pub fn record(spec: &Spec) -> Result<(Vec<Event>, Option<crate::audio::Mix>), String> {
     let pty = native_pty_system();
     let pair = pty
@@ -451,10 +460,16 @@ pub fn record(spec: &Spec) -> Result<(Vec<Event>, Option<crate::audio::Mix>), St
         .take_writer()
         .map_err(|e| format!("pty writer: {e}"))?;
     let start = Instant::now();
+    #[cfg(not(windows))]
     let audio = sound
         .as_ref()
         .zip(child.process_id())
         .and_then(|(sound, pid)| crate::audio::Audio::start(pid, start, sound.private()));
+    #[cfg(windows)]
+    let audio = (!spec.still && !crate::audio::disabled())
+        .then(|| child.process_id())
+        .flatten()
+        .and_then(|pid| crate::audio_win::Audio::start(pid, start));
     #[cfg(target_os = "macos")]
     let audio = audio.map(Heard::Pipe).or_else(|| {
         (!spec.still && !crate::audio::disabled())
@@ -493,7 +508,7 @@ pub fn record(spec: &Spec) -> Result<(Vec<Event>, Option<crate::audio::Mix>), St
     let end = s.now();
     let heard = audio.and_then(|a| a.finish(end));
     let groups: Vec<i32> = [
-        s.pty.as_ref().and_then(|m| m.process_group_leader()),
+        group_leader(s.pty.as_deref()),
         child.process_id().map(|p| p as i32),
     ]
     .into_iter()
@@ -501,7 +516,7 @@ pub fn record(spec: &Spec) -> Result<(Vec<Event>, Option<crate::audio::Mix>), St
     .filter(|g| *g > 1)
     .collect();
     for g in &groups {
-        let _ = killpg(Pid::from_raw(*g), Signal::SIGHUP);
+        sys::signal_group(*g, Sig::Hup);
     }
     let _ = child.kill();
     s.writer = Box::new(std::io::sink());
@@ -517,7 +532,7 @@ pub fn record(spec: &Spec) -> Result<(Vec<Event>, Option<crate::audio::Mix>), St
         std::thread::sleep(Duration::from_millis(20));
     }
     for g in &groups {
-        let _ = killpg(Pid::from_raw(*g), Signal::SIGKILL);
+        sys::signal_group(*g, Sig::Kill);
     }
     let _ = reader_thread.join();
     s.pump();

@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.3.4 — unreleased
+
+### Added
+
+- On Windows, a prec built for `x86_64-pc-windows-gnu` records the app's sound through WASAPI process loopback of the app's process tree, so a Windows clip can carry its sound as on Linux and macOS.
+
+### Fixed
+
+- The macOS sound tap's device now names the default output as its main sub-device,.
+
 ## v2.3.3 — 2026-12-02
 
 ### Added

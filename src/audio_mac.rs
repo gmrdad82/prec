@@ -344,13 +344,18 @@ mod imp {
                 }
                 let entry = dict(&[("uid", uuid), ("drift", number(1))]);
                 let name = format!("prec-{}-{process}", std::process::id());
-                let spec = dict(&[
+                let mut pairs = vec![
                     ("name", text(&name)),
                     ("uid", text(&name)),
                     ("private", number(1)),
                     ("tapautostart", number(1)),
                     ("taps", array(&[entry])),
-                ]);
+                ];
+                if let Some(out) = output_uid() {
+                    pairs.push(("master", out));
+                    pairs.push(("subdevices", array(&[dict(&[("uid", out)])])));
+                }
+                let spec = dict(&pairs);
                 let mut device = 0u32;
                 let s = AudioHardwareCreateAggregateDevice(spec, &mut device);
                 if s != 0 {
@@ -432,6 +437,47 @@ mod imp {
                 .map(|mut c| std::mem::take(&mut *c))
                 .unwrap_or_default()
         }
+    }
+
+    fn output_uid() -> Option<Id> {
+        let mut device = 0u32;
+        let mut size = 4u32;
+        let default = Address {
+            selector: four(b"dOut"),
+            scope: GLOBAL,
+            element: 0,
+        };
+        let s = unsafe {
+            AudioObjectGetPropertyData(
+                SYSTEM,
+                &default,
+                0,
+                std::ptr::null(),
+                &mut size,
+                &mut device as *mut u32 as *mut c_void,
+            )
+        };
+        if s != 0 || device == 0 {
+            return None;
+        }
+        let uid = Address {
+            selector: four(b"uid "),
+            scope: GLOBAL,
+            element: 0,
+        };
+        let mut name: Id = std::ptr::null_mut();
+        let mut size = std::mem::size_of::<Id>() as u32;
+        let s = unsafe {
+            AudioObjectGetPropertyData(
+                device,
+                &uid,
+                0,
+                std::ptr::null(),
+                &mut size,
+                &mut name as *mut Id as *mut c_void,
+            )
+        };
+        (s == 0 && !name.is_null()).then_some(name)
     }
 
     fn process_object(pid: u32) -> u32 {

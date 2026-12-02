@@ -14,7 +14,7 @@ description: >
 
 prec records an app's TUI or CLI in a pty to an asciicast `.cast`, replays it frame by frame
 through xterm.js in headless Chromium, and writes exact masters plus a JSON manifest: a clip
-(H.264 MP4, the app's sound on Linux, a poster PNG) or a still (a 16-bit sRGB PNG with 8-bit PNG
+(H.264 MP4, the app's sound on Linux, macOS and Windows, a poster PNG) or a still (a 16-bit sRGB PNG with 8-bit PNG
 deliveries). The same cast, flags and prec version give the same bytes. prec runs inside the
 app's own git repository and reads `render/terminal.toml` there.
 
@@ -119,5 +119,6 @@ waits on the wrong text, [`tapes.md`](tapes.md); `the picture shows ...`,
 
 - GIFs, WebP and platform profiles: pcod, from the clip's master.
 - Recording a graphical app, a browser or the desktop: prec records a pty only.
-- Native Windows: use WSL. macOS (Apple Silicon) runs `doctor` and a draft clip, and its clips are
-  silent; `home` and `hostname` are Linux only.
+- Windows releases run through WSL; a native build for `x86_64-pc-windows-gnu` records the app's
+  sound through WASAPI process loopback. macOS (Apple Silicon) records the app's sound through a
+  Core Audio process tap; `home` and `hostname` are Linux only.

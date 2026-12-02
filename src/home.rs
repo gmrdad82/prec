@@ -1,4 +1,3 @@
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -80,8 +79,8 @@ impl Ns {
             name,
             scratch_home: scratch_home.to_path_buf(),
             stash: stash.to_path_buf(),
-            uid: meta.uid(),
-            gid: meta.gid(),
+            uid: crate::sys::owner(&meta).0,
+            gid: crate::sys::owner(&meta).1,
         })
     }
 
@@ -163,6 +162,7 @@ impl Ns {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::MetadataExt;
 
     fn test_dir(name: &str) -> PathBuf {
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

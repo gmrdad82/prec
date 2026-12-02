@@ -1,7 +1,9 @@
 mod agent_skill;
 mod app;
+#[cfg_attr(windows, allow(dead_code))]
 mod audio;
 mod audio_mac;
+mod audio_win;
 mod cache;
 mod cdp;
 mod compose;
@@ -21,11 +23,15 @@ mod replay;
 #[cfg(test)]
 mod skill;
 mod sound;
+mod sys;
 mod tape;
 mod theme;
 
 use clap::{Args, Parser, Subcommand};
-use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+#[cfg(unix)]
+use signal_hook::consts::SIGHUP;
+use signal_hook::consts::{SIGINT, SIGTERM};
+#[cfg(unix)]
 use signal_hook::iterator::Signals;
 use std::io::Write;
 use std::path::PathBuf;
@@ -546,6 +552,23 @@ fn cancel(signal: i32) -> ! {
     std::process::exit(128 + signal);
 }
 
+#[cfg(windows)]
+fn watch_signals() -> Result<(), String> {
+    signal_hook::flag::register_usize(SIGINT, paths::cancel_flag(), SIGINT as usize)
+        .map_err(|e| format!("signal {SIGINT}: {e}"))?;
+    std::thread::spawn(|| {
+        loop {
+            let s = paths::cancel_flag().load(std::sync::atomic::Ordering::SeqCst);
+            if s != 0 {
+                cancel(s as i32);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    });
+    Ok(())
+}
+
+#[cfg(unix)]
 fn watch_signals() -> Result<(), String> {
     let cancels = [SIGTERM, SIGINT, SIGHUP];
     for s in cancels {

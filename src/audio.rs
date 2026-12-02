@@ -1,5 +1,4 @@
-use nix::sys::signal::{Signal, kill};
-use nix::unistd::Pid;
+use crate::sys::{self, Sig};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::io::{BufReader, Read};
@@ -341,7 +340,6 @@ fn fits(dir: &Path) -> bool {
 }
 
 fn lay(base: &Path) -> Result<Private, String> {
-    use std::os::unix::fs::PermissionsExt;
     let runtime = base.join("x");
     let home = base.join("h");
     let pw = home.join(".config/pipewire/pipewire.conf.d");
@@ -349,8 +347,7 @@ fn lay(base: &Path) -> Result<Private, String> {
     for d in [&runtime, &pw, &wp] {
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
-    std::fs::set_permissions(&runtime, std::fs::Permissions::from_mode(0o700))
-        .map_err(|e| format!("{}: {e}", runtime.display()))?;
+    crate::sys::private_dir(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
     for (path, text) in [
         (pw.join("10-null.conf"), SINK),
         (wp.join("10-off.conf"), OFF),
@@ -458,7 +455,8 @@ fn die_with_prec(c: &mut Command) {
     use std::os::unix::process::CommandExt;
     unsafe {
         c.pre_exec(|| {
-            nix::sys::prctl::set_pdeathsig(Signal::SIGTERM).map_err(std::io::Error::from)
+            nix::sys::prctl::set_pdeathsig(nix::sys::signal::Signal::SIGTERM)
+                .map_err(std::io::Error::from)
         });
     }
 }
@@ -488,7 +486,7 @@ fn has_default_sink(p: &Private) -> bool {
 impl Drop for Sound {
     fn drop(&mut self) {
         for k in self.kids.iter().rev() {
-            let _ = kill(Pid::from_raw(k.id() as i32), Signal::SIGTERM);
+            sys::signal_pid(k.id() as i32, Sig::Term);
         }
         let until = Instant::now() + Duration::from_secs(3);
         for k in self.kids.iter_mut().rev() {
@@ -563,7 +561,7 @@ impl Tap {
     }
 
     fn finish(mut self) -> Capture {
-        let _ = kill(Pid::from_raw(self.child.id() as i32), Signal::SIGTERM);
+        sys::signal_pid(self.child.id() as i32, Sig::Term);
         let until = Instant::now() + Duration::from_secs(2);
         while Instant::now() < until && !matches!(self.child.try_wait(), Ok(Some(_))) {
             std::thread::sleep(Duration::from_millis(5));

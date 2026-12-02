@@ -383,10 +383,7 @@ impl Drop for Browser {
     fn drop(&mut self) {
         let pid = self.child.id();
         if self.lost.is_some() {
-            let _ = nix::sys::signal::killpg(
-                nix::unistd::Pid::from_raw(pid as i32),
-                nix::sys::signal::Signal::SIGKILL,
-            );
+            crate::sys::signal_group(pid as i32, crate::sys::Sig::Kill);
             let _ = self.child.kill();
             let _ = self.child.wait();
             crate::paths::reaped(pid);
@@ -492,7 +489,7 @@ mod tests {
     }
 
     fn gone_by(pid: u32) -> bool {
-        nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid as i32), None).is_err()
+        !crate::sys::exists(pid)
     }
 
     fn answering(replies: &str) -> String {
