@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 const RATE: usize = 48_000;
 const FRAME: usize = 1024;
-const SILENT_MASTER: &str = "d5ace16a80c988acc79afb1b4c9de85dd4cf6ca0c9839344cce642683eb1bf74";
+const SILENT_MASTER: &str = "654c12cba9651a5e337bc457552988ae377f87cd710250fde91ca6f8fcb0f0ed";
 
 fn hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
