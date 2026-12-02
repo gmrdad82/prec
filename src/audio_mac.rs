@@ -108,7 +108,7 @@ mod imp {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
     use std::thread::JoinHandle;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     type Id = *mut c_void;
     type Sel = *mut c_void;
@@ -240,12 +240,13 @@ mod imp {
     }
 
     unsafe fn array(items: &[Id]) -> Id {
+        let f: unsafe extern "C" fn(Id, Sel, *const Id, usize) -> Id =
+            unsafe { std::mem::transmute(objc_msgSend as *const ()) };
         unsafe {
-            send_list(
+            f(
                 class("NSArray"),
-                "arrayWithObjects:count:",
+                sel("arrayWithObjects:count:"),
                 items.as_ptr(),
-                std::ptr::null(),
                 items.len(),
             )
         }
@@ -334,7 +335,7 @@ mod imp {
                 let objects = array(&[number(process as i64)]);
                 let desc = send1(desc, "initStereoMixdownOfProcesses:", objects);
                 send_int(desc, "setMuteBehavior:", MUTED);
-                send_int(desc, "setPrivateTap:", 1);
+                send_int(desc, "setPrivate:", 1);
                 let uuid = send0(send0(desc, "UUID"), "UUIDString");
                 let mut tap = 0u32;
                 let s = AudioHardwareCreateProcessTap(desc, &mut tap);
