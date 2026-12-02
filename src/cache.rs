@@ -270,9 +270,8 @@ fn target_in(root: &Path, key: &str) -> Result<PathBuf, String> {
 }
 
 fn executable(p: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
     fs::metadata(p)
-        .map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        .map(|m| crate::sys::is_executable(&m))
         .unwrap_or(false)
 }
 
@@ -396,17 +395,13 @@ fn claim(root: &Path, entry: &Entry) -> Option<File> {
 }
 
 fn writable(path: &Path) {
-    use std::os::unix::fs::PermissionsExt;
     let Ok(meta) = fs::symlink_metadata(path) else {
         return;
     };
     if !meta.is_dir() {
         return;
     }
-    let mode = meta.permissions().mode();
-    if mode & 0o700 != 0o700 {
-        let _ = fs::set_permissions(path, fs::Permissions::from_mode(mode | 0o700));
-    }
+    crate::sys::open_dir(path);
     if let Ok(rd) = fs::read_dir(path) {
         for e in rd.filter_map(|e| e.ok()) {
             writable(&e.path());

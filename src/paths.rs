@@ -1,9 +1,7 @@
-use nix::sys::signal::{Signal, kill, killpg};
-use nix::unistd::Pid;
+use crate::sys::{self, Sig};
 use sha2::{Digest, Sha256};
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io::{Read, Write};
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -70,7 +68,7 @@ fn gated<T, E>(
 }
 
 pub fn spawn(cmd: &mut Command) -> std::io::Result<Child> {
-    gated(|| cmd.process_group(0).spawn(), |c| Some(c.id()), false)
+    gated(|| sys::spawn_group(cmd), |c| Some(c.id()), false)
 }
 
 pub fn spawn_session<T, E>(
@@ -153,9 +151,9 @@ fn left(all: &[Proc], kids: &[Kid], me: Option<i32>) -> Vec<i32> {
 
 fn stop(kids: &[Kid], me: Option<i32>) {
     for k in kids {
-        let _ = killpg(Pid::from_raw(k.group), Signal::SIGTERM);
+        sys::signal_group(k.group, Sig::Term);
         if k.session {
-            let _ = kill(Pid::from_raw(k.pid), Signal::SIGHUP);
+            sys::signal_pid(k.pid, Sig::Hup);
         }
     }
     let started = Instant::now();
@@ -166,7 +164,7 @@ fn stop(kids: &[Kid], me: Option<i32>) {
         std::thread::sleep(Duration::from_millis(50));
     }
     for pid in left(&procs(), kids, me) {
-        let _ = kill(Pid::from_raw(pid), Signal::SIGKILL);
+        sys::signal_pid(pid, Sig::Kill);
     }
 }
 
@@ -253,9 +251,8 @@ pub fn hold(name: &str, what: &str) -> Result<File, String> {
 }
 
 pub fn same_file(f: &File, path: &Path) -> bool {
-    use std::os::unix::fs::MetadataExt;
     match (f.metadata(), std::fs::metadata(path)) {
-        (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
+        (Ok(a), Ok(b)) => sys::same_file(&a, &b),
         _ => false,
     }
 }
