@@ -5,6 +5,15 @@ description: "Develop prec itself, the deterministic terminal recorder and rende
 
 # prec-dev
 
+## Checks: light while working, everything at release
+
+This supersedes every other line in this skill about tests, gates, goldens or proofs.
+
+- Write the whole change first. Never build or test after each edit or tool call: Rust builds are slow and a test per step wastes them.
+- Then build once, run only the tests of what changed (the test being fixed and the tests of the files touched), fix what failed in one batch, and run the quick check once before merging.
+- The full suite, GPU suites, proofs (bin/verify, Kani, TLA+), goldens and media re-renders run once, in the release steps, never while working or at merge.
+- Stills, clips and looks render from an optimized build, never a debug one.
+
 prec records an app's TUI or CLI in a pty to an asciicast `.cast`, replays it frame by frame through xterm.js in headless Chromium, and writes exact H.264 and PNG masters with a JSON manifest. One Rust binary, public, MIT, Linux is the target and macOS is built only. The same cast, flags and prec version give the same bytes: that is the product, so changes that move bytes are deliberate and logged. `AGENTS.md` (always loaded in the main checkout) holds the rules and its Speed section wins over any brief; this skill adds the how-to. Using prec to render an app is the `prec` skill (`skills/prec`), not this one.
 
 ## Layout
