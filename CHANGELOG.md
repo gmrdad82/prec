@@ -1,6 +1,6 @@
 # Changelog
 
-## v2.3.3 — unreleased
+## v2.3.3 — 2026-12-02
 
 ### Added
 
