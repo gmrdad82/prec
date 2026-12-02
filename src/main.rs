@@ -1,6 +1,7 @@
 mod agent_skill;
 mod app;
 mod audio;
+mod audio_mac;
 mod cache;
 mod cdp;
 mod compose;

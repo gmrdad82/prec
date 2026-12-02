@@ -390,6 +390,22 @@ impl Session {
     }
 }
 
+#[cfg(target_os = "macos")]
+enum Heard {
+    Pipe(crate::audio::Audio),
+    Tap(crate::audio_mac::Audio),
+}
+
+#[cfg(target_os = "macos")]
+impl Heard {
+    fn finish(self, end: f64) -> Option<crate::audio::Mix> {
+        match self {
+            Heard::Pipe(a) => a.finish(end),
+            Heard::Tap(a) => a.finish(end),
+        }
+    }
+}
+
 pub fn record(spec: &Spec) -> Result<(Vec<Event>, Option<crate::audio::Mix>), String> {
     let pty = native_pty_system();
     let pair = pty
@@ -439,6 +455,14 @@ pub fn record(spec: &Spec) -> Result<(Vec<Event>, Option<crate::audio::Mix>), St
         .as_ref()
         .zip(child.process_id())
         .and_then(|(sound, pid)| crate::audio::Audio::start(pid, start, sound.private()));
+    #[cfg(target_os = "macos")]
+    let audio = audio.map(Heard::Pipe).or_else(|| {
+        (!spec.still && !crate::audio::disabled())
+            .then(|| child.process_id())
+            .flatten()
+            .and_then(|pid| crate::audio_mac::Audio::start(pid, start))
+            .map(Heard::Tap)
+    });
     let (tx, rx) = channel();
     let reader_thread = std::thread::spawn(move || {
         let mut buf = vec![0u8; 65536];
