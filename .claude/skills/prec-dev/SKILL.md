@@ -7,13 +7,13 @@ description: "Develop prec itself, the deterministic terminal recorder and rende
 
 ## Checks: light while working, everything at release
 
-This supersedes every other line in this skill about tests, gates, goldens or proofs.
+This supersedes every other line in this skill about tests, gates or goldens.
 
 - Write in big chunks: a whole module or a whole shader at a time. Between chunks, only format and check that it compiles; never run tests or renders after each edit or tool call: Rust builds are slow and a test per step wastes them.
 - At the end, run the tests of what changed and the tests that prove each ask was delivered, fix what failed in one batch, and run the quick check once before merging.
-- The full suite, GPU suites, proofs (bin/verify, Kani, TLA+), goldens and media re-renders run once, in the release steps, never while working or at merge.
+- The full suite, GPU suites, goldens and media re-renders run once, in the release steps, never while working or at merge.
 - Stills, clips and looks render from an optimized build, never a debug one.
-- **Tests once, rerun only what failed:** a merge or a release runs the full suite once. Fix what fails, rerun only the failed tests (plus the tests of the files the fix touched) until they pass, then ship. Never run the whole suite again for the same merge or release. A failure that is only in the tests (it passes alone, a flaky timing check, a busy machine) never holds a build, merge, release or deploy: ship, and fix the test right after. Only a real product break (it does not build, a proof fails, a test fails alone too) holds a release, and then only the failed step reruns.
+- **Tests once, rerun only what failed:** a merge or a release runs the full suite once. Fix what fails, rerun only the failed tests (plus the tests of the files the fix touched) until they pass, then ship. Never run the whole suite again for the same merge or release. A failure that is only in the tests (it passes alone, a flaky timing check, a busy machine) never holds a build, merge, release or deploy: ship, and fix the test right after. Only a real product break (it does not build, a test fails alone too) holds a release, and then only the failed step reruns.
 
 prec records an app's TUI or CLI in a pty to an asciicast `.cast`, replays it frame by frame through xterm.js in headless Chromium, and writes exact H.264 and PNG masters with a JSON manifest. One Rust binary, public, MIT, Linux is the target and macOS is built only. The same cast, flags and prec version give the same bytes: that is the product, so changes that move bytes are deliberate and logged. `AGENTS.md` (always loaded in the main checkout) holds the rules and its Speed section wins over any brief; this skill adds the how-to. Using prec to render an app is the `prec` skill (`skills/prec`), not this one.
 
@@ -85,7 +85,7 @@ Each tool's `--help` is the source of truth (`prec <command> --help`; bare `prec
 
 Run from the main checkout, on a clean `main`, each step in the foreground until it exits. A long step runs under `setsid --wait` with its output and exit code in the git-ignored `tmp/release/`, for example `setsid --wait dev/gate.sh >tmp/release/gate.log 2>&1; echo $? >tmp/release/gate.exit`. A step that fails is fixed and rerun within the release: the fix merges into `main` with its own patch bump and tag, and the steps run again from the first on that tag; a test or a golden is never loosened to make it pass.
 
-1. **Full test suite and lint:** `dev/gate.sh` under `setsid --wait`: ShellCheck, `cargo fmt --check`, clippy with `-D warnings`, the unit tests, then every integration test in `tests/` through headless Chromium (`determinism`, `frames` and `gate` included; it needs a systemd user session), ending `gate: green`; its logs are `tmp/gate.log` and `tmp/gate-render.log`. prec has no GPU suite and no proofs.
+1. **Full test suite and lint:** `dev/gate.sh` under `setsid --wait`: ShellCheck, `cargo fmt --check`, clippy with `-D warnings`, the unit tests, then every integration test in `tests/` through headless Chromium (`determinism`, `frames` and `gate` included; it needs a systemd user session), ending `gate: green`; its logs are `tmp/gate.log` and `tmp/gate-render.log`. prec has no GPU suite.
 2. **Start from the tag:** the version commit and the signed tag `vX.Y.Z` already exist from the merge; the clean `main` is at that tag.
 3. **Push:** `git push origin main vX.Y.Z`.
 4. **Release and upload:** `dev/release.sh --publish` under `setsid --wait`: `public-check`, the Linux tarball and `bin/smoke` here, the signed and notarized macOS tarball and `bin/smoke` on the Mac, `docs-vX.Y.Z.tar.gz`, `SHA256SUMS`, then the GitHub release with the changelog section as its notes, the Discord post and the Linux binary installed.
