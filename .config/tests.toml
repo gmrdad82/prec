@@ -1,0 +1,25 @@
+quiet_paths = [
+  "*.md",
+  "LICENSE",
+  "NOTICE",
+  ".gitignore",
+  ".gitattributes",
+  ".gitleaksignore",
+  ".public-allow",
+  ".claude/**",
+  "docs/**",
+  "bin/docs-bundle",
+  "bin/install",
+  "bin/marks",
+  "bin/smoke",
+]
+
+[skip]
+filter = "binary(main)"
+why = "runs as the render suite below"
+
+[[gpu]]
+crate = "prec"
+kind = "main"
+threads = 16
+why = "the integration tests: each starts prec and its own headless Chromium, so they run last with a thread cap"

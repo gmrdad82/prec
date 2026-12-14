@@ -1,6 +1,6 @@
 ---
 name: prec-dev
-description: "Develop prec itself, the deterministic terminal recorder and renderer in this repository: its Rust source, tests, bin/ scripts, docs and the skill it ships. Triggers: prec repo, bin/gate, bin/smoke, bin/install, the local install, bin/docs-bundle, the quick check, fast gate, src/replay.rs, record.rs, render.rs, encode.rs, paths.rs, tests/, skills/prec, Cargo.toml, CHANGELOG, a piece or branch for prec, a prec release. Excludes using prec to record, render or screenshot an app, or writing a render/terminal.toml or a .tape (that is prec's own user skill, skills/prec here, installed with `prec skill install`)."
+description: "Develop prec itself, the deterministic terminal recorder and renderer in this repository: its Rust source, tests, bin/ scripts, docs and the skill it ships. Triggers: prec repo, bin/gate, bin/smoke, bin/install, the local install, bin/docs-bundle, the quick check, testroid check, .config/tests.toml, src/replay.rs, record.rs, render.rs, encode.rs, paths.rs, tests/, skills/prec, Cargo.toml, CHANGELOG, a piece or branch for prec, a prec release. Excludes using prec to record, render or screenshot an app, or writing a render/terminal.toml or a .tape (that is prec's own user skill, skills/prec here, installed with `prec skill install`)."
 ---
 
 # prec-dev
@@ -10,8 +10,8 @@ description: "Develop prec itself, the deterministic terminal recorder and rende
 This supersedes every other line in this skill about tests, gates or goldens.
 
 - Write in big chunks: a whole module or a whole shader at a time. Between chunks, only format and check that it compiles; never run tests or renders after each edit or tool call: Rust builds are slow and a test per step wastes them.
-- At the end, run the tests of what changed and the tests that prove each ask was delivered, fix what failed in one batch, and run the quick check once before merging.
-- The full suite, GPU suites, goldens and media re-renders run once, in the release steps, never while working or at merge.
+- At the end, run the tests of what changed and the tests that prove each ask was delivered, fix what failed in one batch, and run `testroid check quick` once before merging.
+- The full suite (`testroid check full`), goldens and media re-renders run once, in the release steps, never while working or at merge.
 - Stills, clips and looks render from an optimized build, never a debug one.
 - **Tests once, rerun only what failed:** a merge or a release runs the full suite once. Fix what fails, rerun only the failed tests (plus the tests of the files the fix touched) until they pass, then ship. Never run the whole suite again for the same merge or release. A failure that is only in the tests (it passes alone, a flaky timing check, a busy machine) never holds a build, merge, release or deploy: ship, and fix the test right after. Only a real product break (it does not build, a test fails alone too) holds a release, and then only the failed step reruns.
 
@@ -39,31 +39,34 @@ prec records an app's TUI or CLI in a pty to an asciicast `.cast`, replays it fr
 
 - A piece runs in its own git worktree on `dispatch/<id>-<slug>`, branched from `main`. Commit there: signed (`commit.gpgsign` is set), staged by name (never `git add -A`), message ending with the `Co-Authored-By:` trailer for the agent and model.
 - Merge into `main` locally from the main checkout, which is the first line of `git worktree list`: `git merge --no-ff dispatch/<id>-<slug>` there. Every merge bumps the patch version in that merge (`Cargo.toml`, `Cargo.lock` through `cargo build`, and the `## vX.Y.Z — YYYY-MM-DD` heading of `CHANGELOG.md`), committed signed and staged by name, and makes the signed tag `git tag -s vX.Y.Z -m "prec X.Y.Z"` on it. A push is `git push origin main` from there. History is never rewritten.
-- A worktree has only tracked files. `AGENTS.md`, `CLAUDE.md`, `HANDOVER.md`, `prompts/` and `dev/` are gitignored and exist only in the main checkout, so read `AGENTS.md` there. Run the quick check in your own worktree, on your commit, as `bin/gate --fast` (it ends with `fast gate: green`); a piece's checks never build in the main checkout (a release does, see Release). `AGENTS.md` names the main checkout's `dev/gate.sh --fast`: that wrapper only runs `bin/gate --fast` and prints `gate: green (fast)`, and a worktree has no `dev/`.
+- A worktree has only tracked files. `AGENTS.md`, `CLAUDE.md`, `HANDOVER.md`, `prompts/` and `dev/` are gitignored and exist only in the main checkout, so read `AGENTS.md` there. Run `testroid check quick` in your own worktree, on your commit; a piece's checks never build in the main checkout (a release does, see Release). Where `AGENTS.md` names `dev/gate.sh --fast` or `bin/gate --fast`, run `testroid check quick` instead.
 - Open work lives on the shared Open Source board (space pito, project "Open Source"), where prec's cards are titled `[prec] what it is`, no labels: read with `p99 cards --space pito --project "Open Source" --json` and keep only titles starting `[prec]`; file with `p99 card new --space pito --project "Open Source" --title "[prec] …" --agent`. A `[prec]` card missing its prefix or on the wrong board is fixed in place with `p99 edit`, never refiled.
 - Work another repository needs is not done here: report it back for that repository's own session.
 - A user-visible change adds a line to `CHANGELOG.md` under the next version's `## vX.Y.Z — unreleased` heading (add the heading when the top one is dated).
 
 ## Critical rules
 
-- **Quick check while working; the full suite at a release or on request.** `bin/gate --fast`, run in your worktree, ends with `fast gate: green`; nothing merges without it. No integration tests, GPU or heavy runs, goldens or media unless the plan asks or it is a release (Release steps); name the files you did not run in your report.
+- **Quick check while working; the full suite at a release or on request.** Run `testroid check quick` in your worktree; nothing merges without it passing. No integration tests, goldens or media unless the plan asks or it is a release (Release steps); name the files you did not run in your report.
 - **prec writes only** under the caller's `--out` (default `tmp/renders`), `tmp/`, and the cache (`${XDG_CACHE_HOME:-~/.cache}/prec/`), never in an app's repo, and renders only the repository it runs in (`tests/source.rs` holds the refusal).
 - **Chromium is headless only and starts through `paths::confined`.** prec opens no window and no compositor, and its sound never reaches the session's PipeWire.
 - **Determinism is the contract.** Encoder threads stay fixed at 16, CPU-only, fps are exact rationals, and a manifest field is never renamed or repurposed (`docs/formats.md`). Anything that moves master bytes gets a CHANGELOG line.
 - **Code, tests and assets name no other product:** use alpha, beta, site, demo. This repo is public, so no private paths, hosts, names or keys reach any tracked file.
 - **Tests are deterministic and fast:** no sleeps, fixed seeds, each test owns its scratch folder (`common::scratch(group, name)`). A test that runs prec or Chromium goes in `tests/`, everything else in the module's `#[cfg(test)]` mod.
-- **Tests run only with cargo-nextest, in the dev profile** (`Cargo.toml`: prec at opt-level 1, dependencies at 3), never `cargo test` or a release build. prec is a binary crate with no doctests. No `-j` caps and no `nice`.
-- **Cargo runs with `CARGO_NET_GIT_FETCH_WITH_CLI=true`** (pito-codecs is a git dependency pinned by tag) and `--locked`; `bin/gate --fast` sets it for you.
+- **Tests run through `testroid check`**, which reads `.config/tests.toml` (the quiet paths, and the integration binary as the render suite that `full` runs last) and writes the `default-filter` line of `.config/nextest.toml`.
+- **Cargo runs with `CARGO_NET_GIT_FETCH_WITH_CLI=true`** (pito-codecs is a git dependency pinned by tag) and `--locked`.
 - **Check memory before heavy runs** (`free -m`), run anything that can crash under `prlimit --core=1:1 -- timeout <secs>`, and close any headless Chromium a check leaves (`pgrep -a chromium`).
 
 ## Command discovery
 
 | Command | What it does |
 | --- | --- |
-| `bin/gate --fast` | the quick check, in your worktree: ShellCheck (if installed), `cargo fmt --check`, clippy with `-D warnings`, then the unit tests with `cargo nextest run --locked -p prec --bins` |
+| `testroid check quick` | the quick check before a merge, in your worktree |
+| `testroid check full` | the release's run, once per release |
+| `testroid check failed` | reruns only what failed in the last check, plus the tests of the files changed since |
+| `bin/gate --fast` | the public check for anyone without the runner: ShellCheck (if installed), `cargo fmt --check`, clippy with `-D warnings`, then the unit tests with `cargo nextest run --locked -p prec --bins` |
 | `bin/gate` | the same steps without the green line |
-| `bin/gate --render` | `cargo nextest run --locked -p prec --tests`: the unit tests and every integration test, through Chromium, needs a systemd user session; the full suite |
-| `cargo nextest run --locked --test main -E 'test(/^<area>::/)'` | one integration area alone, e.g. `source` (runs prec, no Chromium) or `gate` (no Chromium) |
+| `bin/gate --render` | `cargo nextest run --locked -p prec --tests --ignore-default-filter`: the unit tests and every integration test, through Chromium, needs a systemd user session; the full suite |
+| `cargo nextest run --locked --test main --ignore-default-filter -E 'test(/^<area>::/)'` | one integration area alone, e.g. `source` (runs prec, no Chromium) or `gate` (no Chromium) |
 | `cargo build --release --locked --bin prec` | the binary at `target/release/prec`; `prec` on the PATH is the installed release, not your change |
 | `target/release/prec doctor` | checks Chromium, fonts, git, config, cache, encoder |
 | `PREC_AUDIO=off target/release/prec clip demo typing --app-dir examples/demo --size 720p --fps 30` | a draft render into `tmp/renders/`: one size, one theme, 30 fps |
@@ -84,9 +87,9 @@ Each tool's `--help` is the source of truth (`prec <command> --help`; bare `prec
 
 ## Release steps
 
-Run from the main checkout, on a clean `main`, each step in the foreground until it exits. A long step runs under `setsid --wait` with its output and exit code in the git-ignored `tmp/release/`, for example `setsid --wait dev/gate.sh >tmp/release/gate.log 2>&1; echo $? >tmp/release/gate.exit`. A step that fails is fixed and rerun within the release: the fix merges into `main` with its own patch bump and tag, and the steps run again from the first on that tag; a test or a golden is never loosened to make it pass.
+Run from the main checkout, on a clean `main`, each step in the foreground until it exits. A long step runs under `setsid --wait` with its output and exit code in the git-ignored `tmp/release/`, for example `setsid --wait testroid check full >tmp/release/check.log 2>&1; echo $? >tmp/release/check.exit`. A step that fails is fixed and rerun within the release: the fix merges into `main` with its own patch bump and tag, and the steps run again from the first on that tag; a test or a golden is never loosened to make it pass.
 
-1. **Full test suite and lint:** `dev/gate.sh` under `setsid --wait`: ShellCheck, `cargo fmt --check`, clippy with `-D warnings`, the unit tests, then every integration test in `tests/` through headless Chromium (`determinism`, `frames` and `gate` included; it needs a systemd user session), ending `gate: green`; its logs are `tmp/gate.log` and `tmp/gate-render.log`. prec has no GPU suite.
+1. **Full test suite and lint:** `testroid check full` under `setsid --wait`: the unit tests, then every integration test in `tests/` through headless Chromium as the render suite (`determinism`, `frames` and `gate` included; it needs a systemd user session); then `bin/gate` for ShellCheck, fmt and clippy.
 2. **Start from the tag:** the version commit and the signed tag `vX.Y.Z` already exist from the merge; the clean `main` is at that tag.
 3. **Push:** `git push origin main vX.Y.Z`.
 4. **Release and upload:** `dev/release.sh --publish` under `setsid --wait`: `public-check`, the Linux tarball and `bin/smoke` here, the signed and notarized macOS tarball and `bin/smoke` on the Mac, `docs-vX.Y.Z.tar.gz`, `SHA256SUMS`, then the GitHub release with the changelog section as its notes, the Discord post and the Linux binary installed.
@@ -96,7 +99,7 @@ Run from the main checkout, on a clean `main`, each step in the foreground until
 
 ## Known pitfalls
 
-- `tests/gate.rs` pins `bin/gate`'s exact steps, ShellCheck file list included: change one, change the other, then run `cargo nextest run --locked --test main -E 'test(/^gate::/)'`.
+- `tests/gate.rs` pins `bin/gate`'s exact steps, ShellCheck file list included: change one, change the other, then run `cargo nextest run --locked --test main --ignore-default-filter -E 'test(/^gate::/)'`.
 - `skills/prec/*.md` are checked against the real command line by `src/skill.rs` in the unit tests: a new or renamed flag, command, `PREC_` variable, recipe key or tape step needs its skill text, and a new skill file needs an entry in `src/agent_skill.rs`'s file list. The README tables and `docs/site/` need the same edit; bare `prec` and `--help` text feed the docs bundle.
 - The encoder version (`pito-codecs`) is in `Cargo.toml`, `README.md`, `docs/site/install.md` and `docs/site/guides/how-it-renders.md`: bump them together.
 - `.public-allow` (68 lines) and `.gitleaksignore` (2) hold what the public-file scan (`public-check`, the maintainer's tool, not in this repo) waives, each line with its reason. Only 4 `.public-allow` lines are live (`<path>:<line> <reason>`): `assets/xterm/xterm.js:1` and `assets/xterm/addon-canvas.js:1` for vendored minified code, and a made-up neutral home in `tests/environment.rs` and `tests/paths.rs`. The other 64 are `commit/<sha>:<path>:<line>` entries that waive a line of an old commit (a made-up home path or email in a test, since replaced), so a scan of history stays green: history is waived there, never rewritten. A new fixture that trips the scan gets a live `<path>:<line> <reason>` line, never a disguise; a live entry names a line number, so an edit above it moves the entry with it. `.gitleaksignore` holds only the two xterm files (`<path>:<rule>:<line>`).
@@ -105,7 +108,7 @@ Run from the main checkout, on a clean `main`, each step in the foreground until
 
 ## Decision framework
 
-1. **A flag, command, recipe key or tape step** → code and unit tests in its module, then `skills/prec`, README, `docs/site/`, CHANGELOG; `bin/gate --fast`.
+1. **A flag, command, recipe key or tape step** → code and unit tests in its module, then `skills/prec`, README, `docs/site/`, CHANGELOG; `testroid check quick`.
 2. **Anything that moves pixels or bytes** (`compose`, `replay`, `encode`, colour, fonts, themes) → the quick check cannot see it: say in the report that the `determinism` and `frames` integration areas were not run unless the plan asked, and log the change.
 3. **A bug in recording, Chromium or sound** → reproduce with the demo draft render above, fix, add a `tests/` file or case when it needs prec or Chromium, else a unit test.
 4. **Docs or `docs/site/` only** → edit, then `bin/docs-bundle --bin target/release/prec` to check frontmatter, images and local paths.

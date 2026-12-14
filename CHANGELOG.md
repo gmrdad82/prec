@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.3.7 — unreleased
+
+### Changed
+
+- `.config/tests.toml` lists the test facts: the paths whose changes run no test, and the integration tests as the render suite that runs last. `.config/nextest.toml`'s default filter leaves the integration tests out of a plain `cargo nextest run`; `bin/gate --render` still runs them. Test builds keep line tables only, so a panic keeps its line numbers.
+
 ## v2.3.6 — 2026-12-14
 
 ### Changed

@@ -34,7 +34,8 @@ exit 0
 const FMT: &str = "cargo fmt --check";
 const CLIPPY: &str = "cargo clippy --locked --all-targets -- -D warnings";
 const UNIT: &str = "cargo nextest run --locked -p prec --bins --no-tests=pass";
-const RENDER: &str = "cargo nextest run --locked -p prec --tests --no-tests=pass";
+const RENDER: &str =
+    "cargo nextest run --locked -p prec --tests --ignore-default-filter --no-tests=pass";
 const SHELLCHECK_RUN: &str = "shellcheck bin/gate bin/docs-bundle bin/install bin/marks bin/smoke";
 
 fn found(name: &str) -> PathBuf {
