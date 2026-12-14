@@ -1,7 +1,5 @@
-use crate::common;
-
 use crate::common::picture::rgb8;
-use crate::common::{paint, tree, video};
+use crate::common::{self, paint, tree, video};
 use pito_codecs::h264::{Color, Encoder, EncoderConfig, Preset, Profile};
 use pito_codecs::media::{Bitstream, Frame, PixelFormat, Rate, TimeBase};
 use pito_codecs::mp4::{AvcConfig, SampleEntry, TrackConfig, VpcConfig, Writer};

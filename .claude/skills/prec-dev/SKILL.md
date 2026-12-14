@@ -60,9 +60,9 @@ prec records an app's TUI or CLI in a pty to an asciicast `.cast`, replays it fr
 
 | Command | What it does |
 | --- | --- |
-| `bin/gate --fast` | the quick check, in your worktree: ShellCheck (if installed), `cargo fmt --check`, clippy with `-D warnings`, then `cargo nextest run --locked -p prec --bins`, which builds only the unit tests |
-| `bin/gate` | the same lint, then `cargo nextest run --locked --workspace --bins`; no green line |
-| `bin/gate --render` | `cargo nextest run --locked --workspace --tests`: the unit tests and every integration test, through Chromium, needs a systemd user session; the full suite |
+| `bin/gate --fast` | the quick check, in your worktree: ShellCheck (if installed), `cargo fmt --check`, clippy with `-D warnings`, then the unit tests with `cargo nextest run --locked -p prec --bins` |
+| `bin/gate` | the same steps without the green line |
+| `bin/gate --render` | `cargo nextest run --locked -p prec --tests`: the unit tests and every integration test, through Chromium, needs a systemd user session; the full suite |
 | `cargo nextest run --locked --test main -E 'test(/^<area>::/)'` | one integration area alone, e.g. `source` (runs prec, no Chromium) or `gate` (no Chromium) |
 | `cargo build --release --locked --bin prec` | the binary at `target/release/prec`; `prec` on the PATH is the installed release, not your change |
 | `target/release/prec doctor` | checks Chromium, fonts, git, config, cache, encoder |

@@ -1,6 +1,4 @@
-use crate::common;
-
-use crate::common::said;
+use crate::common::{self, said};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};

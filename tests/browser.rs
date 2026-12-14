@@ -1,6 +1,4 @@
-use crate::common;
-
-use crate::common::Proc;
+use crate::common::{self, Proc};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};

@@ -6,7 +6,6 @@ mod cli;
 mod determinism;
 mod environment;
 mod frames;
-#[cfg(unix)]
 mod gate;
 mod interrupt;
 mod paths;

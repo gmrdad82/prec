@@ -33,9 +33,8 @@ exit 0
 
 const FMT: &str = "cargo fmt --check";
 const CLIPPY: &str = "cargo clippy --locked --all-targets -- -D warnings";
-const QUICK: &str = "cargo nextest run --locked -p prec --bins --no-tests=pass";
-const UNIT: &str = "cargo nextest run --locked --workspace --bins --no-tests=pass";
-const RENDER: &str = "cargo nextest run --locked --workspace --tests --no-tests=pass";
+const UNIT: &str = "cargo nextest run --locked -p prec --bins --no-tests=pass";
+const RENDER: &str = "cargo nextest run --locked -p prec --tests --no-tests=pass";
 const SHELLCHECK_RUN: &str = "shellcheck bin/gate bin/docs-bundle bin/install bin/marks bin/smoke";
 
 fn found(name: &str) -> PathBuf {
@@ -137,7 +136,7 @@ fn fast_runs_the_steps_in_order_with_nextest_and_ends_green() {
     assert_eq!(run.code(), Some(0), "{}", run.stdout());
     assert_eq!(
         run.log,
-        [SHELLCHECK_RUN, FMT, CLIPPY, QUICK],
+        [SHELLCHECK_RUN, FMT, CLIPPY, UNIT],
         "{:?}",
         run.log
     );
@@ -153,7 +152,7 @@ fn fast_without_nextest_fails_and_never_falls_back_to_cargo_test() {
         &[("STUB_NO_NEXTEST", "1")],
     );
     assert_eq!(run.code(), Some(101), "{}", run.stdout());
-    assert_eq!(run.log, [SHELLCHECK_RUN, FMT, CLIPPY, QUICK]);
+    assert_eq!(run.log, [SHELLCHECK_RUN, FMT, CLIPPY, UNIT]);
     assert!(!run.stdout().contains("fast gate: green"));
 }
 
@@ -161,7 +160,7 @@ fn fast_without_nextest_fails_and_never_falls_back_to_cargo_test() {
 fn fast_skips_shellcheck_when_it_is_not_installed() {
     let run = gate("fast-no-shellcheck", &["--fast"], false, &[]);
     assert_eq!(run.code(), Some(0), "{}", run.stdout());
-    assert_eq!(run.log, [FMT, CLIPPY, QUICK]);
+    assert_eq!(run.log, [FMT, CLIPPY, UNIT]);
     assert_eq!(run.last_line().as_deref(), Some("fast gate: green"));
 }
 
@@ -188,7 +187,7 @@ fn fast_stops_at_the_first_failing_step_with_its_status() {
         (
             "fail-nextest",
             "nextest run",
-            &[SHELLCHECK_RUN, FMT, CLIPPY, QUICK][..],
+            &[SHELLCHECK_RUN, FMT, CLIPPY, UNIT][..],
         ),
     ] {
         let run = gate(name, &["--fast"], true, &[("STUB_FAIL", fail)]);
@@ -221,7 +220,7 @@ fn a_bare_gate_stops_at_a_failing_step() {
 }
 
 #[test]
-fn render_runs_only_the_integration_tests() {
+fn render_runs_the_unit_and_integration_tests_alone() {
     let run = gate("render", &["--render"], true, &[]);
     assert_eq!(run.code(), Some(0));
     assert_eq!(run.log, [RENDER]);
