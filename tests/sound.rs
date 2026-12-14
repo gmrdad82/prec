@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use pito_codecs::aac::Decoder;
 use pito_codecs::mp4::{Reader, TrackKind};

@@ -17,7 +17,7 @@ case "${1-}" in
 esac
 
 if [ "$mode" = render ]; then
-  cargo test --locked --tests
+  cargo nextest run --locked --workspace --tests --no-tests=pass
   exit 0
 fi
 
@@ -30,12 +30,8 @@ fi
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 if [ "$mode" = unit ]; then
-  cargo test --locked --bins
+  cargo nextest run --locked --workspace --bins --no-tests=pass
   exit 0
 fi
-if cargo nextest --version >/dev/null 2>&1; then
-  cargo nextest run --workspace --bins --no-tests=pass
-else
-  cargo test --locked --bins
-fi
+cargo nextest run --locked -p prec --bins --no-tests=pass
 echo "fast gate: green"

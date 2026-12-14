@@ -1,6 +1,4 @@
-#![cfg(unix)]
-
-mod common;
+use crate::common;
 
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
@@ -12,8 +10,10 @@ const CARGO: &str = r#"#!/usr/bin/env bash
 all="$*"
 printf 'cargo %s\n' "$all" >> "$STUB_LOG"
 printf '%s\n' "${CARGO_NET_GIT_FETCH_WITH_CLI-unset}" >> "$STUB_LOG.env"
-if [ "$all" = "nextest --version" ] && [ -n "${STUB_NO_NEXTEST-}" ]; then
-  exit 101
+if [ -n "${STUB_NO_NEXTEST-}" ]; then
+  case "$all" in
+    nextest*) exit 101 ;;
+  esac
 fi
 if [ -n "${STUB_FAIL-}" ]; then
   case "$all" in
@@ -33,9 +33,9 @@ exit 0
 
 const FMT: &str = "cargo fmt --check";
 const CLIPPY: &str = "cargo clippy --locked --all-targets -- -D warnings";
-const PROBE: &str = "cargo nextest --version";
-const NEXTEST: &str = "cargo nextest run --workspace --bins --no-tests=pass";
-const TEST: &str = "cargo test --locked --bins";
+const QUICK: &str = "cargo nextest run --locked -p prec --bins --no-tests=pass";
+const UNIT: &str = "cargo nextest run --locked --workspace --bins --no-tests=pass";
+const RENDER: &str = "cargo nextest run --locked --workspace --tests --no-tests=pass";
 const SHELLCHECK_RUN: &str = "shellcheck bin/gate bin/docs-bundle bin/install bin/marks bin/smoke";
 
 fn found(name: &str) -> PathBuf {
@@ -137,7 +137,7 @@ fn fast_runs_the_steps_in_order_with_nextest_and_ends_green() {
     assert_eq!(run.code(), Some(0), "{}", run.stdout());
     assert_eq!(
         run.log,
-        [SHELLCHECK_RUN, FMT, CLIPPY, PROBE, NEXTEST],
+        [SHELLCHECK_RUN, FMT, CLIPPY, QUICK],
         "{:?}",
         run.log
     );
@@ -145,23 +145,23 @@ fn fast_runs_the_steps_in_order_with_nextest_and_ends_green() {
 }
 
 #[test]
-fn fast_falls_back_to_cargo_test_without_nextest() {
+fn fast_without_nextest_fails_and_never_falls_back_to_cargo_test() {
     let run = gate(
         "fast-no-nextest",
         &["--fast"],
         true,
         &[("STUB_NO_NEXTEST", "1")],
     );
-    assert_eq!(run.code(), Some(0), "{}", run.stdout());
-    assert_eq!(run.log, [SHELLCHECK_RUN, FMT, CLIPPY, PROBE, TEST]);
-    assert_eq!(run.last_line().as_deref(), Some("fast gate: green"));
+    assert_eq!(run.code(), Some(101), "{}", run.stdout());
+    assert_eq!(run.log, [SHELLCHECK_RUN, FMT, CLIPPY, QUICK]);
+    assert!(!run.stdout().contains("fast gate: green"));
 }
 
 #[test]
 fn fast_skips_shellcheck_when_it_is_not_installed() {
     let run = gate("fast-no-shellcheck", &["--fast"], false, &[]);
     assert_eq!(run.code(), Some(0), "{}", run.stdout());
-    assert_eq!(run.log, [FMT, CLIPPY, PROBE, NEXTEST]);
+    assert_eq!(run.log, [FMT, CLIPPY, QUICK]);
     assert_eq!(run.last_line().as_deref(), Some("fast gate: green"));
 }
 
@@ -169,7 +169,7 @@ fn fast_skips_shellcheck_when_it_is_not_installed() {
 fn fast_exports_git_fetch_with_cli_to_every_cargo_step() {
     let run = gate("fast-env", &["--fast"], false, &[]);
     assert_eq!(run.code(), Some(0));
-    assert_eq!(run.env, ["true"; 4]);
+    assert_eq!(run.env, ["true"; 3]);
 }
 
 #[test]
@@ -188,7 +188,7 @@ fn fast_stops_at_the_first_failing_step_with_its_status() {
         (
             "fail-nextest",
             "nextest run",
-            &[SHELLCHECK_RUN, FMT, CLIPPY, PROBE, NEXTEST][..],
+            &[SHELLCHECK_RUN, FMT, CLIPPY, QUICK][..],
         ),
     ] {
         let run = gate(name, &["--fast"], true, &[("STUB_FAIL", fail)]);
@@ -199,23 +199,17 @@ fn fast_stops_at_the_first_failing_step_with_its_status() {
 }
 
 #[test]
-fn fast_fallback_failure_keeps_its_status() {
-    let run = gate(
-        "fail-fallback",
-        &["--fast"],
-        true,
-        &[("STUB_NO_NEXTEST", "1"), ("STUB_FAIL", "test")],
-    );
+fn a_bare_gate_unit_failure_keeps_its_status() {
+    let run = gate("fail-unit", &[], true, &[("STUB_FAIL", "nextest run")]);
     assert_eq!(run.code(), Some(7));
-    assert_eq!(run.log, [SHELLCHECK_RUN, FMT, CLIPPY, PROBE, TEST]);
-    assert!(!run.stdout().contains("fast gate: green"));
+    assert_eq!(run.log, [SHELLCHECK_RUN, FMT, CLIPPY, UNIT]);
 }
 
 #[test]
-fn a_bare_gate_keeps_the_cargo_test_unit_path() {
+fn a_bare_gate_runs_the_unit_tests_with_nextest() {
     let run = gate("bare", &[], true, &[]);
     assert_eq!(run.code(), Some(0));
-    assert_eq!(run.log, [SHELLCHECK_RUN, FMT, CLIPPY, TEST]);
+    assert_eq!(run.log, [SHELLCHECK_RUN, FMT, CLIPPY, UNIT]);
     assert!(!run.stdout().contains("fast gate: green"));
 }
 
@@ -230,6 +224,6 @@ fn a_bare_gate_stops_at_a_failing_step() {
 fn render_runs_only_the_integration_tests() {
     let run = gate("render", &["--render"], true, &[]);
     assert_eq!(run.code(), Some(0));
-    assert_eq!(run.log, ["cargo test --locked --tests"]);
+    assert_eq!(run.log, [RENDER]);
     assert!(!run.stdout().contains("fast gate: green"));
 }

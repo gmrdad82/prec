@@ -1,6 +1,6 @@
-mod common;
+use crate::common;
 
-use common::Proc;
+use crate::common::Proc;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::time::{Duration, Instant};
