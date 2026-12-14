@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.3.6 — 2026-12-14
+
+### Changed
+
+- The tests run with cargo-nextest in Cargo's dev profile, and the integration tests build as one test binary, `tests/main.rs`.
+
 ## v2.3.5 — 2026-12-02
 
 ### Added
