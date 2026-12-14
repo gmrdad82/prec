@@ -17,7 +17,7 @@ case "${1-}" in
 esac
 
 if [ "$mode" = render ]; then
-  cargo nextest run --locked -p prec --tests --no-tests=pass
+  cargo nextest run --locked -p prec --tests --ignore-default-filter --no-tests=pass
   exit 0
 fi
 
