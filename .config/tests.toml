@@ -16,7 +16,7 @@ quiet_paths = [
 
 [skip]
 filter = "binary(main)"
-why = "the integration tests in tests/main.rs drive prec through headless Chromium; they run only as the render suite below"
+why = "runs as the render suite below"
 
 [[gpu]]
 crate = "prec"

@@ -11,7 +11,7 @@ This supersedes every other line in this skill about tests, gates or goldens.
 
 - Write in big chunks: a whole module or a whole shader at a time. Between chunks, only format and check that it compiles; never run tests or renders after each edit or tool call: Rust builds are slow and a test per step wastes them.
 - At the end, run the tests of what changed and the tests that prove each ask was delivered, fix what failed in one batch, and run `testroid check quick` once before merging.
-- The full suite (`testroid check full`), goldens and media re-renders run once, in the release steps, never while working or at merge. After a failure, `testroid check failed` reruns only what failed.
+- The full suite (`testroid check full`), goldens and media re-renders run once, in the release steps, never while working or at merge.
 - Stills, clips and looks render from an optimized build, never a debug one.
 - **Tests once, rerun only what failed:** a merge or a release runs the full suite once. Fix what fails, rerun only the failed tests (plus the tests of the files the fix touched) until they pass, then ship. Never run the whole suite again for the same merge or release. A failure that is only in the tests (it passes alone, a flaky timing check, a busy machine) never holds a build, merge, release or deploy: ship, and fix the test right after. Only a real product break (it does not build, a test fails alone too) holds a release, and then only the failed step reruns.
 
@@ -52,7 +52,7 @@ prec records an app's TUI or CLI in a pty to an asciicast `.cast`, replays it fr
 - **Determinism is the contract.** Encoder threads stay fixed at 16, CPU-only, fps are exact rationals, and a manifest field is never renamed or repurposed (`docs/formats.md`). Anything that moves master bytes gets a CHANGELOG line.
 - **Code, tests and assets name no other product:** use alpha, beta, site, demo. This repo is public, so no private paths, hosts, names or keys reach any tracked file.
 - **Tests are deterministic and fast:** no sleeps, fixed seeds, each test owns its scratch folder (`common::scratch(group, name)`). A test that runs prec or Chromium goes in `tests/`, everything else in the module's `#[cfg(test)]` mod.
-- **Tests run through `testroid check`**, which reads `.config/tests.toml` (the quiet paths, and the integration binary as the render suite that `full` runs last) and writes the `default-filter` line of `.config/nextest.toml`. `bin/gate` stays the public check anyone can run with plain nextest; sessions here use `testroid check`.
+- **Tests run through `testroid check`**, which reads `.config/tests.toml` (the quiet paths, and the integration binary as the render suite that `full` runs last) and writes the `default-filter` line of `.config/nextest.toml`.
 - **Cargo runs with `CARGO_NET_GIT_FETCH_WITH_CLI=true`** (pito-codecs is a git dependency pinned by tag) and `--locked`.
 - **Check memory before heavy runs** (`free -m`), run anything that can crash under `prlimit --core=1:1 -- timeout <secs>`, and close any headless Chromium a check leaves (`pgrep -a chromium`).
 
@@ -89,7 +89,7 @@ Each tool's `--help` is the source of truth (`prec <command> --help`; bare `prec
 
 Run from the main checkout, on a clean `main`, each step in the foreground until it exits. A long step runs under `setsid --wait` with its output and exit code in the git-ignored `tmp/release/`, for example `setsid --wait testroid check full >tmp/release/check.log 2>&1; echo $? >tmp/release/check.exit`. A step that fails is fixed and rerun within the release: the fix merges into `main` with its own patch bump and tag, and the steps run again from the first on that tag; a test or a golden is never loosened to make it pass.
 
-1. **Full test suite and lint:** `testroid check full` under `setsid --wait`: the unit tests, then every integration test in `tests/` through headless Chromium as the render suite (`determinism`, `frames` and `gate` included; it needs a systemd user session); then `bin/gate` for ShellCheck, fmt and clippy (its unit tests take a second).
+1. **Full test suite and lint:** `testroid check full` under `setsid --wait`: the unit tests, then every integration test in `tests/` through headless Chromium as the render suite (`determinism`, `frames` and `gate` included; it needs a systemd user session); then `bin/gate` for ShellCheck, fmt and clippy.
 2. **Start from the tag:** the version commit and the signed tag `vX.Y.Z` already exist from the merge; the clean `main` is at that tag.
 3. **Push:** `git push origin main vX.Y.Z`.
 4. **Release and upload:** `dev/release.sh --publish` under `setsid --wait`: `public-check`, the Linux tarball and `bin/smoke` here, the signed and notarized macOS tarball and `bin/smoke` on the Mac, `docs-vX.Y.Z.tar.gz`, `SHA256SUMS`, then the GitHub release with the changelog section as its notes, the Discord post and the Linux binary installed.
