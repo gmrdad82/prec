@@ -1,7 +1,5 @@
-mod common;
-
-use common::picture::rgb8;
-use common::video;
+use crate::common::picture::rgb8;
+use crate::common::{self, video};
 
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};

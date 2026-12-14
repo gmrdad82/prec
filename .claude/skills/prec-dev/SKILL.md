@@ -28,7 +28,7 @@ prec records an app's TUI or CLI in a pty to an asciicast `.cast`, replays it fr
 | `src/render.rs`, `src/private.rs`, `src/mask.rs`, `src/home.rs` | the render pipeline and manifest; the private-data scan; masks; the neutral home namespace |
 | `src/paths.rs`, `src/cache.rs`, `src/config.rs`, `src/doctor.rs` | confinement and cancel (`paths::confined`); the machine cache; config; `prec doctor` |
 | `src/agent_skill.rs`, `src/skill.rs` | embeds and installs `skills/prec`; test-only checks of that skill against the command line |
-| `tests/` | integration tests, one area per file, helpers in `tests/common/` |
+| `tests/` | integration tests, one area per file, all built as one test binary: `tests/main.rs` holds one `mod` per file (`autotests = false` in `Cargo.toml`, so a new file needs its `mod` line there); helpers in `tests/common/` |
 | `bin/` | `gate`, `smoke`, `install`, `docs-bundle`, `marks` |
 | `skills/prec/` | the user skill that ships inside prec (six files, embedded with `include_str!`) |
 | `docs/` | `docs/site/` (guides bundled for the docs site), `docs/formats.md` (manifest, cast, cache reports), `docs/bench/`, `docs/coverage.md`, `docs/images/` |
@@ -52,6 +52,7 @@ prec records an app's TUI or CLI in a pty to an asciicast `.cast`, replays it fr
 - **Determinism is the contract.** Encoder threads stay fixed at 16, CPU-only, fps are exact rationals, and a manifest field is never renamed or repurposed (`docs/formats.md`). Anything that moves master bytes gets a CHANGELOG line.
 - **Code, tests and assets name no other product:** use alpha, beta, site, demo. This repo is public, so no private paths, hosts, names or keys reach any tracked file.
 - **Tests are deterministic and fast:** no sleeps, fixed seeds, each test owns its scratch folder (`common::scratch(group, name)`). A test that runs prec or Chromium goes in `tests/`, everything else in the module's `#[cfg(test)]` mod.
+- **Tests run only with cargo-nextest, in the dev profile** (`Cargo.toml`: prec at opt-level 1, dependencies at 3), never `cargo test` or a release build. prec is a binary crate with no doctests. No `-j` caps and no `nice`.
 - **Cargo runs with `CARGO_NET_GIT_FETCH_WITH_CLI=true`** (pito-codecs is a git dependency pinned by tag) and `--locked`; `bin/gate --fast` sets it for you.
 - **Check memory before heavy runs** (`free -m`), run anything that can crash under `prlimit --core=1:1 -- timeout <secs>`, and close any headless Chromium a check leaves (`pgrep -a chromium`).
 
@@ -59,10 +60,10 @@ prec records an app's TUI or CLI in a pty to an asciicast `.cast`, replays it fr
 
 | Command | What it does |
 | --- | --- |
-| `bin/gate --fast` | the quick check, in your worktree: ShellCheck (if installed), `cargo fmt --check`, clippy with `-D warnings`, unit tests (nextest if installed, else `cargo test --bins`) |
-| `bin/gate` | the same lint, then `cargo test --locked --bins`; no green line |
-| `bin/gate --render` | `cargo test --locked --tests`: every integration test, through Chromium, needs a systemd user session; the full suite |
-| `cargo test --locked --test <name>` | one integration file alone, e.g. `--test source` (runs prec, no Chromium, green). `--test gate` is also Chromium-free but red on `main` (see Known pitfalls), so it is no baseline |
+| `bin/gate --fast` | the quick check, in your worktree: ShellCheck (if installed), `cargo fmt --check`, clippy with `-D warnings`, then the unit tests with `cargo nextest run --locked -p prec --bins` |
+| `bin/gate` | the same steps without the green line |
+| `bin/gate --render` | `cargo nextest run --locked -p prec --tests`: the unit tests and every integration test, through Chromium, needs a systemd user session; the full suite |
+| `cargo nextest run --locked --test main -E 'test(/^<area>::/)'` | one integration area alone, e.g. `source` (runs prec, no Chromium) or `gate` (no Chromium) |
 | `cargo build --release --locked --bin prec` | the binary at `target/release/prec`; `prec` on the PATH is the installed release, not your change |
 | `target/release/prec doctor` | checks Chromium, fonts, git, config, cache, encoder |
 | `PREC_AUDIO=off target/release/prec clip demo typing --app-dir examples/demo --size 720p --fps 30` | a draft render into `tmp/renders/`: one size, one theme, 30 fps |
@@ -95,7 +96,7 @@ Run from the main checkout, on a clean `main`, each step in the foreground until
 
 ## Known pitfalls
 
-- `tests/gate.rs` pins `bin/gate`'s exact steps, ShellCheck file list included: change one, change the other, then run `cargo test --locked --test gate`. That test is red on `main` today: `bin/gate` shellchecks `bin/install` and `SHELLCHECK_RUN` in `tests/gate.rs` does not (compare `grep shellcheck bin/gate` with it). `bin/gate --fast` never runs the test, so the red is not yours and not a regression; the fix is adding `bin/install` to `SHELLCHECK_RUN`, and a release's full suite (Release steps) makes it there.
+- `tests/gate.rs` pins `bin/gate`'s exact steps, ShellCheck file list included: change one, change the other, then run `cargo nextest run --locked --test main -E 'test(/^gate::/)'`.
 - `skills/prec/*.md` are checked against the real command line by `src/skill.rs` in the unit tests: a new or renamed flag, command, `PREC_` variable, recipe key or tape step needs its skill text, and a new skill file needs an entry in `src/agent_skill.rs`'s file list. The README tables and `docs/site/` need the same edit; bare `prec` and `--help` text feed the docs bundle.
 - The encoder version (`pito-codecs`) is in `Cargo.toml`, `README.md`, `docs/site/install.md` and `docs/site/guides/how-it-renders.md`: bump them together.
 - `.public-allow` (68 lines) and `.gitleaksignore` (2) hold what the public-file scan (`public-check`, the maintainer's tool, not in this repo) waives, each line with its reason. Only 4 `.public-allow` lines are live (`<path>:<line> <reason>`): `assets/xterm/xterm.js:1` and `assets/xterm/addon-canvas.js:1` for vendored minified code, and a made-up neutral home in `tests/environment.rs` and `tests/paths.rs`. The other 64 are `commit/<sha>:<path>:<line>` entries that waive a line of an old commit (a made-up home path or email in a test, since replaced), so a scan of history stays green: history is waived there, never rewritten. A new fixture that trips the scan gets a live `<path>:<line> <reason>` line, never a disguise; a live entry names a line number, so an edit above it moves the entry with it. `.gitleaksignore` holds only the two xterm files (`<path>:<rule>:<line>`).
@@ -105,7 +106,7 @@ Run from the main checkout, on a clean `main`, each step in the foreground until
 ## Decision framework
 
 1. **A flag, command, recipe key or tape step** → code and unit tests in its module, then `skills/prec`, README, `docs/site/`, CHANGELOG; `bin/gate --fast`.
-2. **Anything that moves pixels or bytes** (`compose`, `replay`, `encode`, colour, fonts, themes) → the quick check cannot see it: say in the report that `--test determinism` and `--test frames` were not run unless the plan asked, and log the change.
+2. **Anything that moves pixels or bytes** (`compose`, `replay`, `encode`, colour, fonts, themes) → the quick check cannot see it: say in the report that the `determinism` and `frames` integration areas were not run unless the plan asked, and log the change.
 3. **A bug in recording, Chromium or sound** → reproduce with the demo draft render above, fix, add a `tests/` file or case when it needs prec or Chromium, else a unit test.
 4. **Docs or `docs/site/` only** → edit, then `bin/docs-bundle --bin target/release/prec` to check frontmatter, images and local paths.
 5. **A dependency or its pin** → `Cargo.toml` and `Cargo.lock` together, credits in `NOTICE` for any ported code, the pitfall list above for the encoder.

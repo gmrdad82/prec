@@ -1,6 +1,4 @@
-mod common;
-
-use common::{add_shot, demo_app, scratch, tree};
+use crate::common::{add_shot, demo_app, scratch, tree};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};

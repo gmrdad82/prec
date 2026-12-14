@@ -1,7 +1,5 @@
-mod common;
-
-use common::picture::{png_info, rgb8, rgb16};
-use common::{paint, tree, video};
+use crate::common::picture::{png_info, rgb8, rgb16};
+use crate::common::{self, paint, tree, video};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
